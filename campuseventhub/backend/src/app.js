@@ -1,6 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
+const { connectDB } = require('./config/database');
 const authRoutes = require('./routes/auth');
 const eventRoutes = require('./routes/events');
 const registrationRoutes = require('./routes/registrations');
@@ -13,6 +14,15 @@ app.use(cors({
   credentials: true
 }));
 app.use(express.json());
+app.use('/api', async (req, res, next) => {
+  try {
+    await connectDB();
+  } catch (err) {
+    console.error('MongoDB request connection failed:', err.message);
+    return res.status(503).json({ message: 'Database unavailable' });
+  }
+  next();
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/events', eventRoutes);
