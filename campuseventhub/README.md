@@ -39,6 +39,16 @@ SMS delivery is not implemented; phone-code resend requests return a service-una
 
 Build the frontend with `npm run build`. For a separately hosted API, set `VITE_API_BASE` to the backend URL ending in `/api` (for example, `https://<backend-host>/api`) before building and redeploying the frontend. Allow the backend host's outbound IP ranges in the MongoDB Atlas network access list; do not commit `.env` files or database credentials.
 
+### Deploy the frontend to Vercel
+
+1. Import this GitHub repository into Vercel.
+2. Set the project root directory to `campuseventhub/frontend` and the framework preset to **Vite**.
+3. Use `npm install` as the install command, `npm run build` as the build command, and `dist` as the output directory.
+4. Add `VITE_API_BASE` in the Vercel project's Production environment, set to the backend URL ending in `/api` (for example, `https://<render-service>.onrender.com/api`). Add it to Preview too if you use preview deployments.
+5. Deploy or redeploy after saving the environment variable. The frontend's `vercel.json` rewrite keeps React Router deep links working.
+
+For this repository, host the Express API as a separate Render service: it starts through `src/server.js` and is not currently configured as a Vercel Function. Set the API's `CORS_ORIGIN` to the exact Vercel frontend origin. Connecting a Vercel-hosted API to Atlas may require Vercel static outbound IPs or a broader Atlas allowlist; do not allow all IPs for a production database.
+
 ## Notes
 - DB: MongoDB Atlas via `MONGODB_URI`; the default database name is `campuseventhub`.
 - Existing data in `backend/dev.sqlite` is not automatically copied to MongoDB.
