@@ -3,13 +3,13 @@ import api from '../services/api';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 export default function VerifyEmail() {
-  const [code, setCode] = useState('');
+  const location = useLocation();
+  const email = location.state?.email || '';
+  const [code, setCode] = useState(location.state?.code || '');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const navigate = useNavigate();
-  const location = useLocation();
-  const email = location.state?.email || '';
 
   const handleVerify = async (e) => {
     e.preventDefault();
@@ -31,7 +31,10 @@ export default function VerifyEmail() {
     setError('');
     setLoading(true);
     try {
-      await api.post('/auth/resend-email-code', { email });
+      const response = await api.post('/auth/resend-email-code', { email });
+      if (response.data.emailVerificationCode) {
+        setCode(response.data.emailVerificationCode);
+      }
       setError('Code resent to your email!');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to resend code');

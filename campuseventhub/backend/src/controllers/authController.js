@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const { User } = require('../models');
 require('dotenv').config();
+const getJwtSecret = require('../config/jwt');
 
 const emailTransporter = nodemailer.createTransport({
   host: process.env.EMAIL_HOST,
@@ -18,7 +19,6 @@ const canSendEmail = Boolean(process.env.EMAIL_HOST && process.env.EMAIL_USER &&
 
 const sendEmail = async ({ to, subject, text }) => {
   if (!canSendEmail) {
-    console.log('Email not configured. Reset token fallback:', { to, subject, text });
     return false;
   }
 
@@ -32,7 +32,7 @@ const sendEmail = async ({ to, subject, text }) => {
 };
 
 const createToken = (user) => {
-  return jwt.sign({ id: user.id, email: user.email, role: user.role }, process.env.JWT_SECRET || 'change_this_secret', { expiresIn: '7d' });
+  return jwt.sign({ id: user.id, email: user.email, role: user.role }, getJwtSecret(), { expiresIn: '7d' });
 };
 
 const generateOTP = () => {
@@ -46,6 +46,13 @@ const generateResetToken = () => {
 exports.register = async (req, res) => {
   try {
     const { name, email, password, phone, role } = req.body;
+    if (role !== undefined && !['student', 'organizer'].includes(role)) {
+      return res.status(400).json({ message: 'Invalid account type' });
+    }
+    if (process.env.NODE_ENV === 'production' && !canSendEmail) {
+      return res.status(503).json({ message: 'Email service is not configured' });
+    }
+
     const exists = await User.findOne({ email });
     if (exists) return res.status(400).json({ message: 'Email already used' });
     
@@ -57,13 +64,18 @@ exports.register = async (req, res) => {
       email, 
       password, 
       phone,
-      role,
+      role: role || 'student',
       emailVerificationCode: emailOtp,
       phoneVerificationCode: phoneOtp
     });
     
+    const emailSent = await sendEmail({
+      to: user.email,
+      subject: 'CampusEventHub email verification',
+      text: `Your email verification code is: ${emailOtp}`,
+    });
     const token = createToken(user);
-    res.json({ 
+    const response = {
       user: { 
         id: user.id, 
         name: user.name, 
@@ -74,8 +86,12 @@ exports.register = async (req, res) => {
         phoneVerified: user.phoneVerified
       }, 
       token,
-      message: 'Registration successful. Please verify your email and phone.' 
-    });
+      message: 'Registration successful. Please verify your email.'
+    };
+    if (!emailSent && process.env.NODE_ENV !== 'production') {
+      response.emailVerificationCode = emailOtp;
+    }
+    res.json(response);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -134,14 +150,26 @@ exports.verifyPhone = async (req, res) => {
 // Resend email verification code
 exports.resendEmailCode = async (req, res) => {
   try {
+    if (process.env.NODE_ENV === 'production' && !canSendEmail) {
+      return res.status(503).json({ message: 'Email service is not configured' });
+    }
     const { email } = req.body;
     const user = await User.findOne({ email });
     if (!user) return res.status(400).json({ message: 'User not found' });
     
     const code = generateOTP();
+    const emailSent = await sendEmail({
+      to: user.email,
+      subject: 'CampusEventHub email verification',
+      text: `Your email verification code is: ${code}`,
+    });
     user.emailVerificationCode = code;
     await user.save();
-    res.json({ message: 'Verification code sent to email' });
+    const response = { message: 'Verification code sent to email' };
+    if (!emailSent && process.env.NODE_ENV !== 'production') {
+      response.emailVerificationCode = code;
+    }
+    res.json(response);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -149,24 +177,15 @@ exports.resendEmailCode = async (req, res) => {
 
 // Resend phone verification code
 exports.resendPhoneCode = async (req, res) => {
-  try {
-    const { email } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) return res.status(400).json({ message: 'User not found' });
-    if (!user.phone) return res.status(400).json({ message: 'No phone number registered' });
-    
-    const code = generateOTP();
-    user.phoneVerificationCode = code;
-    await user.save();
-    res.json({ message: 'Verification code sent to phone' });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  res.status(503).json({ message: 'Phone verification is unavailable because SMS delivery is not configured' });
 };
 
 // Forgot password - request reset
 exports.forgotPassword = async (req, res) => {
   try {
+    if (process.env.NODE_ENV === 'production' && !canSendEmail) {
+      return res.status(503).json({ message: 'Email service is not configured' });
+    }
     const { email } = req.body;
     const user = await User.findOne({ email });
     if (!user) return res.status(400).json({ message: 'Email not found' });
@@ -184,12 +203,15 @@ exports.forgotPassword = async (req, res) => {
       text: `Your password reset token is: ${resetToken}\n\nThis token expires in 1 hour.`,
     });
 
-    res.json({ 
+    const response = {
       message: emailSent
         ? 'Password reset code sent to your email.'
-        : 'Password reset token generated. Check the console or use the token returned in the response.',
-      resetToken,
-    });
+        : 'Password reset token generated for local development.'
+    };
+    if (!emailSent && process.env.NODE_ENV !== 'production') {
+      response.resetToken = resetToken;
+    }
+    res.json(response);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -199,6 +221,9 @@ exports.forgotPassword = async (req, res) => {
 exports.resetPassword = async (req, res) => {
   try {
     const { email, resetToken, newPassword } = req.body;
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
+      return res.status(400).json({ message: 'Password must be at least 6 characters' });
+    }
     const user = await User.findOne({ email });
     
     if (!user) return res.status(400).json({ message: 'User not found' });

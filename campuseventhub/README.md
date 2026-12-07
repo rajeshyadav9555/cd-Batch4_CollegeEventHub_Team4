@@ -25,6 +25,20 @@ API runs at `http://localhost:4000` by default
 
 Set `VITE_API_BASE` in `.env` if backend URL differs.
 
+## Production deployment
+
+Deploy the backend from `backend/` with `npm install` and `npm start`. Configure:
+
+- `MONGODB_URI` and optionally `MONGODB_DB_NAME`
+- `JWT_SECRET` as a unique, randomly generated secret (do not use the example value)
+- `CORS_ORIGIN` as the exact deployed frontend origin
+- `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, and `EMAIL_PASS` for account verification and password resets
+
+The backend rejects production startup if `JWT_SECRET` or `CORS_ORIGIN` is missing. Registration, email verification resend, and password reset also require a working email service.
+SMS delivery is not implemented; phone-code resend requests return a service-unavailable response.
+
+Build the frontend with `npm run build`. For a separately hosted API, set `VITE_API_BASE` to the backend URL ending in `/api` (for example, `https://<backend-host>/api`) before building and redeploying the frontend. Allow the backend host's outbound IP ranges in the MongoDB Atlas network access list; do not commit `.env` files or database credentials.
+
 ## Notes
 - DB: MongoDB Atlas via `MONGODB_URI`; the default database name is `campuseventhub`.
 - Existing data in `backend/dev.sqlite` is not automatically copied to MongoDB.

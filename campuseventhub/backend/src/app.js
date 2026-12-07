@@ -2,15 +2,25 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 const { connectDB } = require('./config/database');
+const getJwtSecret = require('./config/jwt');
 const authRoutes = require('./routes/auth');
 const eventRoutes = require('./routes/events');
 const registrationRoutes = require('./routes/registrations');
 const feedbackRoutes = require('./routes/feedback');
 
 const app = express();
+const isProduction = process.env.NODE_ENV === 'production';
+const corsOrigin = process.env.CORS_ORIGIN || (isProduction ? undefined : 'http://localhost:5173');
+
+if (isProduction) {
+  getJwtSecret();
+  if (!corsOrigin) {
+    throw new Error('Set CORS_ORIGIN to the deployed frontend origin');
+  }
+}
 
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  origin: corsOrigin,
   credentials: true
 }));
 app.use(express.json());

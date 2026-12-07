@@ -21,7 +21,10 @@ export default function ForgotPassword() {
     try {
       const res = await api.post('/auth/forgot-password', { email });
       setSuccess(res.data.message || 'Code sent! Check your email (including spam folder)');
-      // Don't auto-advance - user manually enters token from email
+      if (res.data.resetToken) {
+        setResetToken(res.data.resetToken);
+      }
+      setStep(2);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to send reset code');
     } finally {
@@ -148,7 +151,7 @@ export default function ForgotPassword() {
                 type="text"
                 value={resetToken}
                 onChange={(e) => setResetToken(e.target.value)}
-                placeholder="Enter the code from your email or copy from above"
+                placeholder="Enter the reset token from your email"
                 required
               />
             </div>

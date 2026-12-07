@@ -4,9 +4,12 @@ require('dotenv').config();
 let connectionPromise;
 
 const connectDB = async () => {
-  const uri = process.env.MONGODB_URI;
+  const uri = process.env.MONGODB_URI?.trim();
   if (!uri) {
     throw new Error('MONGODB_URI is required');
+  }
+  if (!/^mongodb(?:\+srv)?:\/\//i.test(uri)) {
+    throw new Error('MONGODB_URI must start with mongodb:// or mongodb+srv://');
   }
 
   if (mongoose.connection.readyState === 1) {
