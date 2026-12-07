@@ -1,13 +1,16 @@
-// db config
-const { Sequelize } = require('sequelize');
+const mongoose = require('mongoose');
 require('dotenv').config();
 
-const storage = process.env.DATABASE_STORAGE || './dev.sqlite';
+const connectDB = async () => {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    throw new Error('MONGODB_URI is required');
+  }
 
-const sequelize = new Sequelize({
-  dialect: 'sqlite',
-  storage,
-  logging: false
-});
+  await mongoose.connect(uri, {
+    dbName: process.env.MONGODB_DB_NAME || 'campuseventhub'
+  });
+  console.log(`MongoDB connected to database "${mongoose.connection.name}"`);
+};
 
-module.exports = sequelize;
+module.exports = { mongoose, connectDB };

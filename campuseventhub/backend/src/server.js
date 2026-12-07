@@ -1,17 +1,18 @@
 require('dotenv').config();
 const app = require('./app');
-const { sequelize } = require('./models');
+const { connectDB } = require('./config/database');
 
 const PORT = process.env.PORT || 4000;
 
-async function start(){
-  try{
-    await sequelize.sync(); // sync models; in prod use migrations
+async function start() {
+  try {
+    await connectDB();
     app.listen(PORT, () => {
       console.log(`Server listening on port ${PORT}`);
     });
-  }catch(err){
-    console.error('Failed to start server:', err);
+  } catch (err) {
+    console.error('Failed to start server:', err.message);
+    process.exitCode = 1;
   }
 }
 

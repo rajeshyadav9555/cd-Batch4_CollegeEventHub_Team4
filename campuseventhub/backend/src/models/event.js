@@ -1,14 +1,23 @@
-// event model
-const { DataTypes } = require('sequelize');
+const { mongoose } = require('../config/database');
 
-module.exports = (sequelize) => {
-  const Event = sequelize.define('Event', {
-    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-    title: { type: DataTypes.STRING, allowNull: false },
-    description: { type: DataTypes.TEXT },
-    location: { type: DataTypes.STRING },
-    date: { type: DataTypes.DATE, allowNull: false },
-    capacity: { type: DataTypes.INTEGER, defaultValue: 100 }
-  });
-  return Event;
-};
+const eventSchema = new mongoose.Schema({
+  title: { type: String, required: true },
+  description: String,
+  location: String,
+  date: { type: Date, required: true },
+  capacity: { type: Number, default: 100 },
+  organizerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }
+}, {
+  timestamps: true,
+  toJSON: {
+    virtuals: true,
+    transform: (doc, ret) => {
+      ret.id = ret._id.toString();
+      delete ret._id;
+      delete ret.__v;
+      return ret;
+    }
+  }
+});
+
+module.exports = mongoose.model('Event', eventSchema);

@@ -1,11 +1,8 @@
-// admin log
-const { DataTypes } = require('sequelize');
+const { mongoose } = require('../config/database');
 
-module.exports = (sequelize) => {
-  const AdminLog = sequelize.define('AdminLog', {
-    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-    action: { type: DataTypes.STRING },
-    meta: { type: DataTypes.JSON }
-  });
-  return AdminLog;
-};
+const adminLogSchema = new mongoose.Schema({
+  action: String,
+  meta: mongoose.Schema.Types.Mixed
+}, { timestamps: true });
+
+module.exports = mongoose.model('AdminLog', adminLogSchema);

@@ -1,28 +1,40 @@
-// user model
-const { DataTypes } = require('sequelize');
 const bcrypt = require('bcrypt');
+const { mongoose } = require('../config/database');
 
-module.exports = (sequelize) => {
-  const User = sequelize.define('User', {
-    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-    name: { type: DataTypes.STRING, allowNull: false },
-    email: { type: DataTypes.STRING, allowNull: false, unique: true },
-    password: { type: DataTypes.STRING, allowNull: false },
-    role: { type: DataTypes.ENUM('student', 'organizer', 'admin'), defaultValue: 'student' }
-  }, {
-    hooks: {
-      beforeCreate: async (user) => {
-        if (user.password) user.password = await bcrypt.hash(user.password, 10);
-      },
-      beforeUpdate: async (user) => {
-        if (user.changed('password')) user.password = await bcrypt.hash(user.password, 10);
-      }
+const userSchema = new mongoose.Schema({
+  name: { type: String, required: true, trim: true },
+  email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+  password: { type: String, required: true, select: false },
+  phone: String,
+  emailVerified: { type: Boolean, default: false },
+  phoneVerified: { type: Boolean, default: false },
+  emailVerificationCode: String,
+  phoneVerificationCode: String,
+  resetToken: String,
+  resetTokenExpiry: Date,
+  role: { type: String, enum: ['student', 'organizer', 'admin'], default: 'student' }
+}, {
+  timestamps: true,
+  toJSON: {
+    virtuals: true,
+    transform: (doc, ret) => {
+      ret.id = ret._id.toString();
+      delete ret._id;
+      delete ret.__v;
+      delete ret.password;
+      return ret;
     }
-  });
+  }
+});
 
-  User.prototype.comparePassword = function (pw) {
-    return bcrypt.compare(pw, this.password);
-  };
+userSchema.pre('save', async function () {
+  if (this.isModified('password')) {
+    this.password = await bcrypt.hash(this.password, 10);
+  }
+});
 
-  return User;
+userSchema.methods.comparePassword = function (password) {
+  return bcrypt.compare(password, this.password);
 };
+
+module.exports = mongoose.model('User', userSchema);

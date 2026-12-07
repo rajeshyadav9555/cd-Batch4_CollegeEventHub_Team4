@@ -8,7 +8,7 @@ const auth = async (req, res, next) => {
   const token = header.split(' ')[1];
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET || 'change_this_secret');
-    const user = await User.findByPk(payload.id);
+    const user = await User.findById(payload.id);
     if (!user) return res.status(401).json({ message: 'Invalid token' });
     req.user = user;
     next();

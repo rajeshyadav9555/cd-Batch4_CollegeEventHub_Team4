@@ -1,11 +1,23 @@
-// feedback model
-const { DataTypes } = require('sequelize');
+const { mongoose } = require('../config/database');
 
-module.exports = (sequelize) => {
-  const Feedback = sequelize.define('Feedback', {
-    id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
-    rating: { type: DataTypes.INTEGER, validate: { min: 1, max: 5 } },
-    comment: { type: DataTypes.TEXT }
-  });
-  return Feedback;
-};
+const feedbackSchema = new mongoose.Schema({
+  rating: { type: Number, min: 1, max: 5 },
+  comment: String,
+  UserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  EventId: { type: mongoose.Schema.Types.ObjectId, ref: 'Event', required: true }
+}, {
+  timestamps: true,
+  toJSON: {
+    virtuals: true,
+    transform: (doc, ret) => {
+      ret.id = ret._id.toString();
+      ret.UserId = ret.UserId.toString();
+      ret.EventId = ret.EventId.toString();
+      delete ret._id;
+      delete ret.__v;
+      return ret;
+    }
+  }
+});
+
+module.exports = mongoose.model('Feedback', feedbackSchema);
